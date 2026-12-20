@@ -1,0 +1,41 @@
+# ==============================================================
+# Konfigurasi Prometheus untuk Docker Desktop (Windows/Mac)
+# Mengakses PHP built-in server di host melalui host.docker.internal
+# ==============================================================
+
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "api-gateway"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
+        labels:
+          app: "ecommerce-microservices"
+          role: "gateway"
+
+  - job_name: "service-katalog"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["host.docker.internal:8001"]
+        labels:
+          app: "ecommerce-microservices"
+          role: "microservice"
+
+  - job_name: "service-pesanan"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["host.docker.internal:8002"]
+        labels:
+          app: "ecommerce-microservices"
+          role: "microservice"
+
+  - job_name: "service-pembayaran"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["host.docker.internal:8003"]
+        labels:
+          app: "ecommerce-microservices"
+          role: "microservice"

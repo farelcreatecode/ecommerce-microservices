@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Swagger UI - E-Commerce Microservices REST API</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+  <style>
+    body { margin: 0; background-color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .topbar-custom {
+      background-color: #0b1f3a;
+      color: #ffffff;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .topbar-custom a, .topbar-custom button {
+      color: #ffffff;
+      text-decoration: none;
+      background: #1d4ed8;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .topbar-custom a.secondary { background: #1e3a5f; }
+    #token-box {
+      display: none;
+      background: #eef2ff;
+      border-bottom: 1px solid #c7d2fe;
+      padding: 10px 24px;
+      font-size: 13px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar-custom">
+    <div>
+      <strong>E-Commerce Microservices API</strong> &mdash; OpenAPI 3.0 (15 Endpoint via API Gateway)
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" onclick="generateDemoToken()">Generate JWT Demo</button>
+      <a class="secondary" href="/">Buka Dashboard</a>
+    </div>
+  </div>
+  <div id="token-box"></div>
+  <div id="swagger-ui"></div>
+
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    window.onload = function () {
+      window.ui = SwaggerUIBundle({
+        url: "/documentation/openapi.yaml",
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        presets: [
+          SwaggerUIBundle.presets.apis,
+          SwaggerUIBundle.SwaggerUIStandalonePreset
+        ],
+        layout: "BaseLayout"
+      });
+    };
+
+    async function generateDemoToken() {
+      const box = document.getElementById("token-box");
+      try {
+        const res = await fetch("/auth/token", { method: "POST" });
+        const json = await res.json();
+        const token = json.data.access_token;
+        if (window.ui && window.ui.preauthorizeApiKey) {
+          window.ui.preauthorizeApiKey("bearerAuth", token);
+        }
+        box.style.display = "block";
+        box.innerHTML = "<strong>JWT Demo aktif & otomatis diterapkan ke tombol Authorize:</strong> <code>" + token + "</code>";
+      } catch (err) {
+        box.style.display = "block";
+        box.innerText = "Gagal membuat token: " + err.message;
+      }
+    }
+  </script>
+</body>
+</html>

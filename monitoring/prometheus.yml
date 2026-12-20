@@ -1,0 +1,41 @@
+# ==============================================================
+# Konfigurasi Prometheus - E-Commerce Microservices PHP Native
+# Scrape interval setiap 5 detik ke API Gateway & 3 Microservice
+# ==============================================================
+
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "api-gateway"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["localhost:8000"]
+        labels:
+          app: "ecommerce-microservices"
+          role: "gateway"
+
+  - job_name: "service-katalog"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["localhost:8001"]
+        labels:
+          app: "ecommerce-microservices"
+          role: "microservice"
+
+  - job_name: "service-pesanan"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["localhost:8002"]
+        labels:
+          app: "ecommerce-microservices"
+          role: "microservice"
+
+  - job_name: "service-pembayaran"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["localhost:8003"]
+        labels:
+          app: "ecommerce-microservices"
+          role: "microservice"

@@ -1,0 +1,389 @@
+{
+  "info": {
+    "_postman_id": "e8d4f8a2-2026-4b1a-9f11-ecommerce-ms",
+    "name": "E-Commerce Microservices - 8 Integration Tests",
+    "description": "Koleksi 8 Integration Test Wajib untuk Proyek Rancangan Kontrak REST API dan API Gateway (3 Service PHP Native).\n\nPastikan keempat server PHP berjalan (port 8000, 8001, 8002, 8003) sebelum menjalankan Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "jwt_secret",
+      "value": "rahasia_kampus_microservices_ecommerce_2026_hs256_secret_key",
+      "type": "string"
+    },
+    {
+      "key": "valid_jwt_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expired_jwt_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "created_produk_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "created_pesanan_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "created_pembayaran_id",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function base64url(source) {",
+          "    let encoded = CryptoJS.enc.Base64.stringify(source);",
+          "    encoded = encoded.replace(/=+$/, '');",
+          "    encoded = encoded.replace(/\\+/g, '-');",
+          "    encoded = encoded.replace(/\\//g, '_');",
+          "    return encoded;",
+          "}",
+          "",
+          "function signJwt(payloadObj, secret) {",
+          "    const header = base64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));",
+          "    const payload = base64url(CryptoJS.enc.Utf8.parse(JSON.stringify(payloadObj)));",
+          "    const signature = base64url(CryptoJS.HmacSHA256(header + '.' + payload, secret));",
+          "    return header + '.' + payload + '.' + signature;",
+          "}",
+          "",
+          "const secret = pm.collectionVariables.get('jwt_secret');",
+          "const now = Math.floor(Date.now() / 1000);",
+          "",
+          "const validToken = signJwt({ sub: 'postman-tester', iat: now, exp: now + 3600 }, secret);",
+          "const expiredToken = signJwt({ sub: 'postman-tester', iat: now - 7200, exp: now - 3600 }, secret);",
+          "",
+          "pm.collectionVariables.set('valid_jwt_token', validToken);",
+          "pm.collectionVariables.set('expired_jwt_token', expiredToken);"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. GET /produk melalui Gateway (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code adalah 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Response JSON valid dan berisi array data produk', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data).to.be.an('array');",
+              "});",
+              "pm.test('Header observability X-Request-Id dan X-Trace-Id tersedia', function () {",
+              "    pm.response.to.have.header('X-Request-Id');",
+              "    pm.response.to.have.header('X-Trace-Id');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/produk",
+          "host": ["{{base_url}}"],
+          "path": ["produk"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "2. POST /produk dengan data valid (201 Created)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code adalah 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Produk baru berhasil dibuat dan ID disimpan', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data.id).to.be.a('number');",
+              "    pm.collectionVariables.set('created_produk_id', String(json.data.id));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nama_produk\": \"SSD NVMe Kingston KC3000 1TB\",\n  \"deskripsi\": \"SSD PCIe 4.0 untuk pengujian integrasi\",\n  \"harga\": 1450000,\n  \"stok\": 30,\n  \"kategori\": \"Storage\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/produk",
+          "host": ["{{base_url}}"],
+          "path": ["produk"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3. GET /produk/{id} dengan ID tidak ada (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code adalah 404 Not Found', function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test('Response menandakan produk tidak ditemukan', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(false);",
+              "    pm.expect(json.status_code).to.eql(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/produk/999999",
+          "host": ["{{base_url}}"],
+          "path": ["produk", "999999"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "4. POST /pesanan dengan JWT valid (201 Created)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code adalah 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Pesanan berhasil dibuat dan ID disimpan untuk uji pembayaran', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data.id).to.be.a('number');",
+              "    pm.expect(json.data.items).to.be.an('array').that.is.not.empty;",
+              "    pm.collectionVariables.set('created_pesanan_id', String(json.data.id));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{valid_jwt_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nama_pelanggan\": \"Rina Kusuma\",\n  \"items\": [\n    {\n      \"produk_id\": {{created_produk_id}},\n      \"jumlah\": 2\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/pesanan",
+          "host": ["{{base_url}}"],
+          "path": ["pesanan"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "5. GET /pesanan/{id} dengan ID tidak ada + JWT valid (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code adalah 404 Not Found', function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test('Response menandakan pesanan tidak ditemukan', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(false);",
+              "    pm.expect(json.status_code).to.eql(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{valid_jwt_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/pesanan/999999",
+          "host": ["{{base_url}}"],
+          "path": ["pesanan", "999999"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "6. POST /pembayaran dengan JWT valid (201 Created)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code adalah 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Pembayaran berhasil dibuat dan ID disimpan', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data.id).to.be.a('number');",
+              "    pm.collectionVariables.set('created_pembayaran_id', String(json.data.id));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{valid_jwt_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pesanan_id\": {{created_pesanan_id}},\n  \"metode_pembayaran\": \"Transfer Bank BCA\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/pembayaran",
+          "host": ["{{base_url}}"],
+          "path": ["pembayaran"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "7. PUT /pembayaran/{id}/status dengan JWT kedaluwarsa (401 Unauthorized)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code adalah 401 Unauthorized', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "pm.test('Response menolak token kedaluwarsa', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(false);",
+              "    pm.expect(json.status_code).to.eql(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{expired_jwt_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status_pembayaran\": \"lunas\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/pembayaran/{{created_pembayaran_id}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["pembayaran", "{{created_pembayaran_id}}", "status"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "8. GET /pesanan/{id} tanpa token JWT (401 Unauthorized)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code adalah 401 Unauthorized', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "pm.test('Response menolak request tanpa JWT', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(false);",
+              "    pm.expect(json.status_code).to.eql(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/pesanan/{{created_pesanan_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["pesanan", "{{created_pesanan_id}}"]
+        }
+      },
+      "response": []
+    }
+  ]
+}

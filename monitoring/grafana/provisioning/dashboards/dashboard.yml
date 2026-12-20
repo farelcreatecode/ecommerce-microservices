@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: "Ecommerce Microservices"
+    orgId: 1
+    folder: "E-Commerce Microservices"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

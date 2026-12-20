@@ -1,0 +1,14 @@
+# Environment secrets
+.env
+
+# Runtime logs, metrics, traces, and PIDs
+monitoring/metrics_data/*.json
+monitoring/traces/*.jsonl
+scripts/pids.json
+*.log
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

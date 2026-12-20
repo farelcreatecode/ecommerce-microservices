@@ -1,0 +1,954 @@
+openapi: 3.0.3
+info:
+  title: E-Commerce Microservices REST API (API Gateway)
+  version: 1.0.0
+  description: |
+    Kontrak REST API untuk proyek akademik **Rancangan Kontrak REST API dan API Gateway untuk 3 Service** menggunakan PHP Native tanpa framework.
+
+    Seluruh request dari client harus melalui **API Gateway** (`http://localhost:8000`) yang meneruskan permintaan ke:
+    - **Service Katalog Produk** (`http://localhost:8001`) - 5 endpoint
+    - **Service Pesanan** (`http://localhost:8002`) - 5 endpoint (JWT HS256 pada endpoint terproteksi)
+    - **Service Pembayaran** (`http://localhost:8003`) - 5 endpoint (JWT HS256 pada seluruh endpoint)
+
+    Untuk membuat token JWT uji coba melalui API Gateway, Anda dapat memanggil `POST /auth/token` (atau `POST /auth/token?expired=1` untuk token kedaluwarsa), lalu klik tombol **Authorize** di Swagger UI dan masukkan token JWT Anda.
+
+servers:
+  - url: http://localhost:8000
+    description: API Gateway (Satu-satunya pintu masuk client)
+
+tags:
+  - name: Katalog Produk
+    description: 5 endpoint pengelolaan produk pada Service Katalog Produk (db_katalog)
+  - name: Pesanan
+    description: 5 endpoint pengelolaan pesanan pada Service Pesanan (db_pesanan)
+  - name: Pembayaran
+    description: 5 endpoint pengelolaan pembayaran pada Service Pembayaran (db_pembayaran)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Masukkan token JWT HS256 (tanpa kata "Bearer", Swagger UI akan menambahkannya otomatis).
+
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      description: ID numerik resource
+      schema:
+        type: integer
+        minimum: 1
+        example: 1
+
+  schemas:
+    MetaInfo:
+      type: object
+      properties:
+        service:
+          type: string
+          example: service-katalog
+        request_id:
+          type: string
+          example: req-6d32b55cb91dbfd5
+        trace_id:
+          type: string
+          example: 22cb60f7db010d2c1809a90d559bd9ba
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        status_code:
+          type: integer
+          example: 400
+        message:
+          type: string
+          example: Validasi data gagal.
+        errors:
+          nullable: true
+          example:
+            nama_produk: Nama produk wajib diisi.
+        meta:
+          $ref: '#/components/schemas/MetaInfo'
+
+    Produk:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        nama_produk:
+          type: string
+          example: Laptop ThinkPad X1 Carbon
+        deskripsi:
+          type: string
+          nullable: true
+          example: Laptop bisnis ringan layar 14 inci RAM 16GB SSD 512GB
+        harga:
+          type: number
+          format: float
+          example: 18500000
+        stok:
+          type: integer
+          example: 15
+        kategori:
+          type: string
+          example: Elektronik
+        created_at:
+          type: string
+          example: "2026-12-17 21:38:46"
+        updated_at:
+          type: string
+          example: "2026-12-17 21:38:46"
+
+    ProdukCreateInput:
+      type: object
+      required:
+        - nama_produk
+        - harga
+        - stok
+        - kategori
+      properties:
+        nama_produk:
+          type: string
+          example: SSD Samsung 990 Pro 1TB
+        deskripsi:
+          type: string
+          example: SSD NVMe PCIe Gen4 kecepatan tinggi
+        harga:
+          type: number
+          format: float
+          example: 2150000
+        stok:
+          type: integer
+          minimum: 0
+          example: 20
+        kategori:
+          type: string
+          example: Storage
+
+    ProdukUpdateInput:
+      type: object
+      properties:
+        nama_produk:
+          type: string
+          example: SSD Samsung 990 Pro 1TB (Updated)
+        deskripsi:
+          type: string
+          example: SSD NVMe PCIe Gen4 dengan heatsink
+        harga:
+          type: number
+          format: float
+          example: 2250000
+        stok:
+          type: integer
+          minimum: 0
+          example: 18
+        kategori:
+          type: string
+          example: Storage
+
+    DetailPesanan:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        pesanan_id:
+          type: integer
+          example: 1
+        produk_id:
+          type: integer
+          example: 2
+        nama_produk:
+          type: string
+          example: Mouse Wireless Logitech MX Master 3S
+        harga:
+          type: number
+          format: float
+          example: 1650000
+        jumlah:
+          type: integer
+          example: 2
+        subtotal:
+          type: number
+          format: float
+          example: 3300000
+
+    Pesanan:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        kode_pesanan:
+          type: string
+          example: ORD-2026-0001
+        nama_pelanggan:
+          type: string
+          example: Budi Santoso
+        total_harga:
+          type: number
+          format: float
+          example: 3300000
+        status_pesanan:
+          type: string
+          enum: [pending, diproses, selesai, dibatalkan]
+          example: pending
+        created_at:
+          type: string
+          example: "2026-12-17 21:38:46"
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPesanan'
+
+    PesananCreateInput:
+      type: object
+      required:
+        - nama_pelanggan
+        - items
+      properties:
+        nama_pelanggan:
+          type: string
+          example: Andi Pratama
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required:
+              - produk_id
+              - jumlah
+            properties:
+              produk_id:
+                type: integer
+                example: 1
+              jumlah:
+                type: integer
+                minimum: 1
+                example: 2
+
+    PesananUpdateInput:
+      type: object
+      properties:
+        nama_pelanggan:
+          type: string
+          example: Andi Pratama
+        status_pesanan:
+          type: string
+          enum: [pending, diproses, selesai, dibatalkan]
+          example: diproses
+
+    Pembayaran:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        kode_pembayaran:
+          type: string
+          example: PAY-2026-0001
+        pesanan_id:
+          type: integer
+          example: 2
+        jumlah_pembayaran:
+          type: number
+          format: float
+          example: 18500000
+        metode_pembayaran:
+          type: string
+          example: Transfer Bank BCA
+        status_pembayaran:
+          type: string
+          enum: [pending, lunas, gagal, dibatalkan]
+          example: lunas
+        created_at:
+          type: string
+          example: "2026-12-17 21:38:46"
+        updated_at:
+          type: string
+          example: "2026-12-17 21:38:46"
+
+    PembayaranCreateInput:
+      type: object
+      required:
+        - pesanan_id
+        - metode_pembayaran
+      properties:
+        pesanan_id:
+          type: integer
+          example: 1
+        jumlah_pembayaran:
+          type: number
+          format: float
+          description: Opsional. Jika tidak diisi, otomatis mengikuti total_harga pesanan dari Service Pesanan.
+          example: 3300000
+        metode_pembayaran:
+          type: string
+          example: QRIS
+        status_pembayaran:
+          type: string
+          enum: [pending, lunas, gagal, dibatalkan]
+          example: pending
+
+    PembayaranStatusUpdateInput:
+      type: object
+      required:
+        - status_pembayaran
+      properties:
+        status_pembayaran:
+          type: string
+          enum: [pending, lunas, gagal, dibatalkan]
+          example: lunas
+
+paths:
+  # ============================================================
+  # SERVICE KATALOG PRODUK (5 ENDPOINT)
+  # ============================================================
+  /produk:
+    get:
+      tags: [Katalog Produk]
+      summary: Menampilkan semua produk
+      description: Mengambil seluruh daftar produk dari Service Katalog Produk. Mendukung filter opsional `kategori` dan `search`.
+      parameters:
+        - name: kategori
+          in: query
+          required: false
+          schema:
+            type: string
+          example: Elektronik
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+          example: Laptop
+      responses:
+        "200":
+          description: Daftar produk berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: Daftar produk berhasil diambil.
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Produk'
+                  meta:
+                    $ref: '#/components/schemas/MetaInfo'
+              example:
+                success: true
+                status_code: 200
+                message: Daftar produk berhasil diambil.
+                data:
+                  - id: 1
+                    nama_produk: Laptop ThinkPad X1 Carbon
+                    deskripsi: Laptop bisnis ringan layar 14 inci RAM 16GB SSD 512GB
+                    harga: 18500000
+                    stok: 15
+                    kategori: Elektronik
+                    created_at: "2026-12-17 21:38:46"
+                    updated_at: "2026-12-17 21:38:46"
+                meta:
+                  service: service-katalog
+                  request_id: req-6d32b55cb91dbfd5
+                  trace_id: 22cb60f7db010d2c1809a90d559bd9ba
+
+    post:
+      tags: [Katalog Produk]
+      summary: Menambahkan produk baru
+      description: Menambahkan produk baru ke database `db_katalog`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdukCreateInput'
+            example:
+              nama_produk: SSD Samsung 990 Pro 1TB
+              deskripsi: SSD NVMe PCIe Gen4 kecepatan tinggi
+              harga: 2150000
+              stok: 20
+              kategori: Storage
+      responses:
+        "201":
+          description: Produk berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 201
+                  message:
+                    type: string
+                    example: Produk berhasil ditambahkan.
+                  data:
+                    $ref: '#/components/schemas/Produk'
+                  meta:
+                    $ref: '#/components/schemas/MetaInfo'
+        "400":
+          description: Validasi data produk gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /produk/{id}:
+    get:
+      tags: [Katalog Produk]
+      summary: Menampilkan detail produk
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        "200":
+          description: Detail produk berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: Detail produk berhasil diambil.
+                  data:
+                    $ref: '#/components/schemas/Produk'
+                  meta:
+                    $ref: '#/components/schemas/MetaInfo'
+        "404":
+          description: Produk tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                status_code: 404
+                message: Produk dengan ID 999999 tidak ditemukan.
+                errors: null
+                meta:
+                  service: service-katalog
+                  request_id: req-1234567890abcdef
+                  trace_id: 22cb60f7db010d2c1809a90d559bd9ba
+
+    put:
+      tags: [Katalog Produk]
+      summary: Memperbarui data produk
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdukUpdateInput'
+      responses:
+        "200":
+          description: Produk berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: Produk berhasil diperbarui.
+                  data:
+                    $ref: '#/components/schemas/Produk'
+        "400":
+          description: Input tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Produk tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags: [Katalog Produk]
+      summary: Menghapus produk
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        "200":
+          description: Produk berhasil dihapus
+          content:
+            application/json:
+              example:
+                success: true
+                status_code: 200
+                message: Produk berhasil dihapus.
+                data:
+                  id: 1
+        "404":
+          description: Produk tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ============================================================
+  # SERVICE PESANAN (5 ENDPOINT)
+  # ============================================================
+  /pesanan:
+    get:
+      tags: [Pesanan]
+      summary: Menampilkan semua pesanan
+      description: Mengambil seluruh daftar pesanan beserta detail item pesanan dari Service Pesanan.
+      responses:
+        "200":
+          description: Daftar pesanan berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: Daftar pesanan berhasil diambil.
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Pesanan'
+
+    post:
+      tags: [Pesanan]
+      summary: Membuat pesanan baru
+      description: Memerlukan JWT valid. Service Pesanan akan memeriksa ketersediaan dan harga produk ke Service Katalog Produk melalui HTTP REST API.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PesananCreateInput'
+            example:
+              nama_pelanggan: Andi Pratama
+              items:
+                - produk_id: 2
+                  jumlah: 2
+      responses:
+        "201":
+          description: Pesanan berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 201
+                  message:
+                    type: string
+                    example: Pesanan berhasil dibuat.
+                  data:
+                    $ref: '#/components/schemas/Pesanan'
+        "400":
+          description: Validasi input gagal atau stok tidak mencukupi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "401":
+          description: Token JWT tidak ditemukan, tidak valid, atau kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Produk tidak ditemukan di Service Katalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /pesanan/{id}:
+    get:
+      tags: [Pesanan]
+      summary: Menampilkan detail pesanan
+      description: Memerlukan JWT valid. Mengembalikan 401 jika tanpa JWT atau token tidak valid, dan 404 jika pesanan tidak ditemukan.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        "200":
+          description: Detail pesanan berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: Detail pesanan berhasil diambil.
+                  data:
+                    $ref: '#/components/schemas/Pesanan'
+        "401":
+          description: Unauthorized (JWT tidak ada / tidak valid / kedaluwarsa)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags: [Pesanan]
+      summary: Memperbarui pesanan
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PesananUpdateInput'
+      responses:
+        "200":
+          description: Pesanan berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: Pesanan berhasil diperbarui.
+                  data:
+                    $ref: '#/components/schemas/Pesanan'
+        "400":
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags: [Pesanan]
+      summary: Menghapus pesanan
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        "200":
+          description: Pesanan berhasil dihapus
+          content:
+            application/json:
+              example:
+                success: true
+                status_code: 200
+                message: Pesanan berhasil dihapus.
+                data:
+                  id: 1
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ============================================================
+  # SERVICE PEMBAYARAN (5 ENDPOINT)
+  # ============================================================
+  /pembayaran:
+    get:
+      tags: [Pembayaran]
+      summary: Menampilkan semua pembayaran
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Daftar pembayaran berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: Daftar pembayaran berhasil diambil.
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Pembayaran'
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      tags: [Pembayaran]
+      summary: Membuat pembayaran baru
+      description: Memerlukan JWT valid. Service Pembayaran akan memeriksa keberadaan pesanan melalui REST API Service Pesanan.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PembayaranCreateInput'
+            example:
+              pesanan_id: 1
+              metode_pembayaran: QRIS
+              jumlah_pembayaran: 3300000
+      responses:
+        "201":
+          description: Pembayaran berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 201
+                  message:
+                    type: string
+                    example: Pembayaran berhasil dibuat.
+                  data:
+                    $ref: '#/components/schemas/Pembayaran'
+        "400":
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Pesanan tidak ditemukan di Service Pesanan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /pembayaran/{id}:
+    get:
+      tags: [Pembayaran]
+      summary: Menampilkan detail pembayaran
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        "200":
+          description: Detail pembayaran berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: Detail pembayaran berhasil diambil.
+                  data:
+                    $ref: '#/components/schemas/Pembayaran'
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Pembayaran tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags: [Pembayaran]
+      summary: Menghapus pembayaran
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        "200":
+          description: Pembayaran berhasil dihapus
+          content:
+            application/json:
+              example:
+                success: true
+                status_code: 200
+                message: Pembayaran berhasil dihapus.
+                data:
+                  id: 1
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Pembayaran tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /pembayaran/{id}/status:
+    put:
+      tags: [Pembayaran]
+      summary: Memperbarui status pembayaran
+      description: Memerlukan JWT valid. Mengembalikan 401 Unauthorized apabila token JWT kedaluwarsa atau tidak valid.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PembayaranStatusUpdateInput'
+            example:
+              status_pembayaran: lunas
+      responses:
+        "200":
+          description: Status pembayaran berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: Status pembayaran berhasil diperbarui.
+                  data:
+                    $ref: '#/components/schemas/Pembayaran'
+        "400":
+          description: Status pembayaran tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "401":
+          description: Token JWT kedaluwarsa atau tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                status_code: 401
+                message: "Autentikasi JWT gagal: Token JWT sudah kedaluwarsa."
+                errors: null
+        "404":
+          description: Pembayaran tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
